@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contáctanos - Chaman Burger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <h1>📞 Contáctanos</h1>
+
+    <nav>
+      <a href="index.html">🏠 Inicio</a>
+      <a href="menu.html">🍔 Menú</a>
+      <a href="order.html">🛒 Carrito</a>
+    </nav>
+  </header>
+
+  <!-- CONTENIDO -->
+  <main>
+
+    <section class="contact-container">
+      <h2>Envíanos un mensaje</h2>
+
+      <form id="contactForm">
+
+        <input type="text" id="name" placeholder="Tu nombre" required>
+
+        <input type="email" id="email" placeholder="Tu correo" required>
+
+        <textarea id="message" placeholder="Escribe tu mensaje..." required></textarea>
+
+        <button type="submit">📨 Enviar</button>
+
+      </form>
+
+      <p id="responseMsg"></p>
+    </section>
+
+  </main>
+
+  <!-- SCRIPT -->
+  <script>
+    const form = document.getElementById("contactForm");
+    const responseMsg = document.getElementById("responseMsg");
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      const name = document.getElementById("name").value;
+
+      responseMsg.textContent = "Mensaje enviado correctamente ✅";
+
+      form.reset();
+    });
+  </script>
+
+</body>
+
+</html>

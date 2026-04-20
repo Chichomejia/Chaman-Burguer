@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caja - Chaman Burger</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+      /* Estilos para impresión de la Factura */
+      @media print {
+          body * { visibility: hidden; }
+          #invoiceModal, #invoiceModal * { visibility: visible; }
+          #invoiceModal { position: absolute; left: 0; top: 0; width: 100%; border: none; background: white; color: black; padding:0;}
+          .no-print { display: none !important; }
+      }
+      .ticket {
+          font-family: 'Courier New', Courier, monospace;
+          background: #fff;
+          color: #000;
+          padding: 20px;
+          border-radius: 5px;
+          max-width: 300px; /* tamaño rollo 80mm */
+          margin: 0 auto;
+      }
+      .ticket h2 { text-align: center; margin-bottom:10px; font-size:1.5rem; }
+      .ticket p { text-align: center; font-size: 0.9rem; margin-bottom: 20px; }
+      .ticket-table { width: 100%; margin-bottom: 20px; border-top: 1px dashed #000; border-bottom: 1px dashed #000;}
+      .ticket-table td { font-size:0.9rem; padding: 5px 0;}
+      .ticket-total { font-weight: bold; font-size: 1.2rem; text-align: right; }
+  </style>
+</head>
+
+<body>
+
+  <header class="no-print">
+    <div class="logo">
+      <h1>💰 Panel de Caja</h1>
+    </div>
+    <nav>
+      <ul id="nav-links">
+        <li><span class="badge" style="background:#10b981; color:#fff">Sesión iniciada</span></li>
+        <li><button onclick="logout()" class="button danger">Cerrar Sesión</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="dashboard fade-in no-print">
+    <div class="dashboard-header">
+        <h2>🧾 Mesas por Cobrar</h2>
+        <button class="button" onclick="loadCajaOrders()">🔄 Refrescar</button>
+    </div>
+
+    <div class="orders-list" id="cajaOrdersContainer">
+        <!-- Renderizado dinámico -->
+        <p style="color: var(--text-muted);">Buscando mesas...</p>
+    </div>
+  </main>
+
+  <!-- Modal Factura -->
+  <div class="modal-overlay" id="invoiceModalOverlay">
+      <div class="modal-content" style="background:var(--panel-bg); display:flex; justify-content:center; flex-direction:column; align-items:center;">
+          <div class="no-print modal-header" style="width: 100%; justify-content: space-between;">
+              <h3 style="color:var(--text-main);">Vista Previa</h3>
+              <button class="close-btn" onclick="closeModal('invoiceModalOverlay')">&times;</button>
+          </div>
+          
+          <div id="invoiceModal" class="ticket">
+              <h2>CHAMAN BURGER</h2>
+              <p>NIT: 901234567-8<br>Calle Falsa 123<br>Fecha: <span id="tfFecha"></span><br>Factura de Venta #<span id="tfId"></span></p>
+              
+              <table class="ticket-table">
+                  <tbody id="tfItems"></tbody>
+              </table>
+
+              <div class="ticket-total">
+                  TOTAL: $<span id="tfTotal"></span>
+              </div>
+              <p style="margin-top: 20px; font-size:0.8rem;">¡Gracias por tu compra!<br>Vuelve pronto.</p>
+          </div>
+
+          <div class="no-print" style="margin-top: 20px; display:flex; gap:10px; width:100%;">
+              <button class="button" style="width:50%" onclick="window.print()">🖨️ Imprimir</button>
+              <button class="button success" id="btnCerrarMesa" style="width:50%">Cerrar Cobro ✅</button>
+          </div>
+      </div>
+  </div>
+
+  <div id="toast" class="toast no-print">Notificación</div>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        checkAuth("caja");
+        loadCajaOrders();
+    });
+
+    let currentOrders = [];
+
+    async function loadCajaOrders() {
+        const ordersCont = document.getElementById('cajaOrdersContainer');
+        if(!ordersCont) return;
+
+        try {
+            const response = await fetch(`${API_URL}/orders`, { headers: getAuthHeaders() });
+            const data = await response.json();
+            
+            if(!response.ok || !data.orders) throw new Error();
+
+            currentOrders = data.orders; // para referenciar luego
+
+            // Las mesas por cobrar generalmente están "entregadas" o incluso "listas", o si el local primero paga: "pendientes". 
+            // Asumiremos TODO lo que no sea "pagado".
+            const porCobrar = data.orders.filter(o => o.status !== "pagado");
+            
+            if(porCobrar.length === 0) {
+                 ordersCont.innerHTML = '<p style="text-align:center; padding:20px; color:var(--text-muted);">No hay cuentas pendientes.</p>';
+            } else {
+                 let ordHtml = '';
+                 porCobrar.forEach(o => {
+                     let st = o.status.toUpperCase();
+                     let color = o.status==="entregado"?"var(--success)":"var(--warning)";
+                     ordHtml += `
+                        <div class="order-item" style="border-left: 5px solid ${color};">
+                            <div>
+                                <h3>Mesa ${o.table}</h3>
+                                <p style="font-size:0.9rem; color:var(--text-muted);">Titular: ${o.name}</p>
+                                <p style="font-size:0.8rem; margin-top:5px; font-weight:bold; color:${color}">Estado: ${st}</p>
+                            </div>
+                            <div style="display:flex; flex-direction:column; align-items:flex-end;">
+                                <h3 style="margin-bottom:10px; color:var(--text-main);">$${o.total.toLocaleString()}</h3>
+                                <button class="button success" style="background:#10b981;" onclick="abrirFactura(${o.id})">Facturar / Cobrar 💲</button>
+                            </div>
+                        </div>
+                     `;
+                 });
+                 ordersCont.innerHTML = ordHtml;
+            }
+        } catch (e) {
+            ordersCont.innerHTML = '<p style="color:var(--danger)">La sesión de caja caducó. Ingresa nuevamente.</p>';
+        }
+    }
+
+    function abrirFactura(id) {
+        const order = currentOrders.find(o => o.id === id);
+        if(!order) return;
+
+        document.getElementById('tfFecha').innerText = new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString();
+        document.getElementById('tfId').innerText = order.id;
+        document.getElementById('tfTotal').innerText = order.total.toLocaleString();
+
+        let itemsHtml = '';
+        order.items.forEach(i => {
+           itemsHtml += `
+            <tr>
+                <td style="width: 70%">${i.name}</td>
+                <td style="text-align: right;">$${i.price.toLocaleString()}</td>
+            </tr>
+           `;
+        });
+        document.getElementById('tfItems').innerHTML = itemsHtml;
+
+        document.getElementById('btnCerrarMesa').onclick = () => aplicarCobro(order.id);
+        
+        document.getElementById('invoiceModalOverlay').classList.add('active');
+    }
+
+    async function aplicarCobro(id) {
+        try {
+            await fetch(`${API_URL}/order/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...getAuthHeaders()
+                },
+                body: JSON.stringify({ status: "pagado" })
+            });
+            showToast("Mesa Cobrada Exitosamente");
+            document.getElementById('invoiceModalOverlay').classList.remove('active');
+            loadCajaOrders();
+        } catch(error) {
+            showToast("Error", "error");
+        }
+    }
+
+    function closeModal(id) { 
+        document.getElementById(id).classList.remove('active');
+    }
+  </script>
+</body>
+
+</html>

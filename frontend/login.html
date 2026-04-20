@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acceso - Chaman Burger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      <h1>🍔 Chaman Burger</h1>
+    </div>
+    <nav>
+      <ul id="nav-links">
+        <li><a href="index.html">Inicio</a></li>
+        <li><a href="menu.html">Menú</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <div class="form-container fade-in">
+      <h2>Iniciar Sesión</h2>
+      <p style="color: var(--text-muted); margin-bottom: 20px;">Ingresa tus credenciales para administrar.</p>
+      
+      <input type="text" id="user" placeholder="Nombre de usuario" required>
+      <input type="password" id="pass" placeholder="Contraseña" required>
+      
+      <button class="button" style="width: 100%; margin-top: 10px;" onclick="login()">Acceder a la plataforma</button>
+      
+      <div id="errorMsg" style="margin-top: 15px; color: var(--danger); font-weight: bold; display: none;"></div>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const checkEnter = (e) => { if (e.key === 'Enter') login(); };
+        document.getElementById('user').addEventListener('keydown', checkEnter);
+        document.getElementById('pass').addEventListener('keydown', checkEnter);
+    });
+  </script>
+</body>
+
+</html>

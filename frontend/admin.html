@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Admin - Chaman Burger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      <h1>👑 Admin Panel</h1>
+    </div>
+    <nav>
+      <ul id="nav-links">
+        <li><a href="index.html" target="_blank">Ver Sitio Público</a></li>
+        <li><span class="badge admin">Rol: Administrador</span></li>
+        <li><button onclick="logout()" class="button danger">Cerrar Sesión</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="dashboard fade-in">
+    <div class="stats-grid" id="statsContainer">
+      <div class="stat-card"><h3>...</h3><p>Total Órdenes</p></div>
+      <div class="stat-card"><h3>...</h3><p>Ingresos ($)</p></div>
+      <div class="stat-card"><h3>...</h3><p>Pedidos Pendientes</p></div>
+      <div class="stat-card"><h3>...</h3><p>Pedidos Entregados</p></div>
+    </div>
+
+    <!-- Pestañas de Navegación del Panel -->
+    <div style="margin-bottom: 20px; display: flex; gap: 10px;">
+        <button class="button" onclick="showTab('productos')">📦 Productos</button>
+        <button class="button" onclick="showTab('usuarios')">👥 Usuarios (Meseros)</button>
+        <button class="button" onclick="showTab('pedidos')">🧾 Todos los Pedidos</button>
+    </div>
+
+    <!-- SECCIÓN PRODUCTOS -->
+    <div id="tab-productos" class="tab-content" style="display: block;">
+        <div class="dashboard-header">
+            <div style="flex:1;">
+                <h2>📦 Gestión de Productos</h2>
+                <button class="button warning" style="margin-top:10px; background:#8b5cf6;" onclick="openModal('modalCategory')">🏷️ Gestionar Categorías</button>
+            </div>
+            <button class="button success" onclick="openModal('modalProduct')">+ Añadir Producto</button>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>IMG</th>
+                        <th>Nombre</th>
+                        <th>Precio ($)</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="productsTableBody">
+                    <tr><td colspan="4">Cargando...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- SECCIÓN USUARIOS -->
+    <div id="tab-usuarios" class="tab-content" style="display: none;">
+        <div class="dashboard-header">
+            <h2>👥 Gestión de Usuarios</h2>
+            <button class="button success" onclick="openModal('modalUser')">+ Crear Usuario</button>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Rol</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                    <tr><td colspan="4">Cargando...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- SECCIÓN PEDIDOS -->
+    <div id="tab-pedidos" class="tab-content" style="display: none;">
+        <div class="dashboard-header">
+            <h2>🧾 Historial de Pedidos</h2>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Mesa</th>
+                        <th>Cliente</th>
+                        <th>Total ($)</th>
+                        <th>Estado</th>
+                        <th>Fecha</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="allOrdersTableBody">
+                    <tr><td colspan="6">Cargando...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+  </main>
+
+  <!-- Modales -->
+  <!-- Modal Producto -->
+  <div class="modal-overlay" id="modalProduct">
+      <div class="modal-content">
+          <div class="modal-header">
+              <h2 id="modalProductTitle">Añadir Producto</h2>
+              <button class="close-btn" onclick="closeModal('modalProduct')">&times;</button>
+          </div>
+          <form id="productForm" onsubmit="saveProduct(event)">
+              <input type="hidden" id="prodId">
+              <input type="text" id="prodName" placeholder="Nombre de Hamburguesa" required>
+              <select id="prodCategory" required>
+                  <option value="" disabled selected>Selecciona una categoría...</option>
+              </select>
+              <textarea id="prodDesc" placeholder="Descripción de ingredientes" required></textarea>
+              <input type="number" id="prodPrice" placeholder="Precio ($)" required>
+              <div style="margin-bottom: 15px; text-align:left;">
+                  <label style="color:var(--text-muted); font-size:0.9rem; margin-bottom:5px; display:block;">Imagen del Producto</label>
+                  <input type="file" id="prodImage" accept="image/*" style="border:none; padding:0; background:transparent;">
+              </div>
+              <button type="submit" class="button success" style="width:100%">Guardar Producto</button>
+          </form>
+      </div>
+  </div>
+
+  <!-- Modal Categorías -->
+  <div class="modal-overlay" id="modalCategory">
+      <div class="modal-content" style="max-height:80vh; overflow-y:auto;">
+          <div class="modal-header">
+              <h2>🏷️ Categorías</h2>
+              <button class="close-btn" onclick="closeModal('modalCategory')">&times;</button>
+          </div>
+          <form id="categoryForm" onsubmit="saveCategory(event)">
+              <div style="display:flex; gap:10px; margin-bottom: 20px;">
+                  <input type="text" id="newCategoryName" placeholder="Nombre de Categoría" required style="margin:0;">
+                  <button type="submit" id="btnSaveCategory" class="button success">Añadir</button>
+              </div>
+          </form>
+          <div class="table-container">
+              <table style="width:100%;">
+                  <thead><tr><th>Nombre</th><th>Acción</th></tr></thead>
+                  <tbody id="categoriesTableBody"></tbody>
+              </table>
+          </div>
+      </div>
+  </div>
+
+  <!-- Modal Usuario -->
+  <div class="modal-overlay" id="modalUser">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Crear Usuario</h2>
+            <button class="close-btn" onclick="closeModal('modalUser')">&times;</button>
+        </div>
+        <form id="userForm" onsubmit="saveUser(event)">
+            <input type="text" id="newUsername" placeholder="Nombre de usuario" required>
+            <input type="password" id="newUserPass" placeholder="Contraseña" required>
+            <select id="newUserRole">
+                <option value="mesera">Mesero / Mesera</option>
+                <option value="cocina">Cocinero / Cocinera</option>
+                <option value="caja">Cajera / Cajero</option>
+                <option value="admin">Administrador</option>
+            </select>
+            <button type="submit" class="button success" style="width:100%">Guardar Usuario</button>
+        </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Notificación</div>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        checkAuth("admin");
+        loadAdminStats();
+        loadAllCategoriesAdmin();
+        loadAllProductsAdmin();
+        loadAllUsersAdmin();
+        loadAllOrdersAdmin();
+    });
+
+    function showTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+        document.getElementById('tab-' + tabId).style.display = 'block';
+    }
+    
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { 
+        document.getElementById(id).classList.remove('active'); 
+        if(id === 'modalProduct') {
+            document.getElementById('productForm').reset();
+            document.getElementById('prodId').value = "";
+            document.getElementById('modalProductTitle').innerText = "Añadir Producto";
+        }
+        if(id === 'modalCategory') {
+            document.getElementById('categoryForm').reset();
+            if(typeof currentEditCategoryId !== 'undefined') {
+                currentEditCategoryId = null;
+                document.getElementById('btnSaveCategory').innerText = 'Añadir';
+            }
+        }
+        if(id === 'modalUser') document.getElementById('userForm').reset();
+    }
+  </script>
+</body>
+
+</html>

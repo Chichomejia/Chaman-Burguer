@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tu Pedido - Chaman Burger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      <h1>🍔 Chaman Burger</h1>
+    </div>
+    <nav>
+      <ul id="nav-links">
+        <li><a href="index.html">Inicio</a></li>
+        <li><a href="menu.html">Seguir Pidiendo</a></li>
+        <li><span class="badge" id="cart-count">0</span> en Carrito</li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <div class="form-container fade-in" style="max-width: 600px; margin-top: 30px;">
+        <h2>🛒 Tu Orden</h2>
+
+        <div id="cartItems" style="text-align: left; margin: 20px 0;">
+            <!-- Renderizado dinámico -->
+        </div>
+
+        <h3 style="text-align: right; color: var(--primary);">Total: $<span id="total">0</span></h3>
+
+        <div style="margin-top: 30px; text-align: left;">
+            <div id="meseraFields" style="display: none;">
+                <label style="color:var(--text-muted); font-size:0.9rem;">Mesa #</label>
+                <select id="tableNumber">
+                    <option value="1">Mesa 1</option><option value="2">Mesa 2</option>
+                    <option value="3">Mesa 3</option><option value="4">Mesa 4</option>
+                    <option value="5">Mesa 5</option><option value="6">Mesa 6</option>
+                    <option value="7">Mesa 7</option><option value="8">Mesa 8</option>
+                    <option value="9">Mesa 9</option><option value="10">Mesa 10</option>
+                    <option value="11">Mesa 11</option><option value="12">Mesa 12</option>
+                    <option value="13">Mesa 13</option><option value="14">Mesa 14</option>
+                    <option value="15">Mesa 15</option>
+                </select>
+            </div>
+
+            <div id="deliveryFields" style="display: none;">
+                <label style="color:var(--text-muted); font-size:0.9rem;">Tu Nombre y Apellido</label>
+                <input type="text" id="clientNameDelivery" placeholder="Ej. Ana Pérez">
+
+                <label style="color:var(--text-muted); font-size:0.9rem;">Dirección y Teléfono (Para el Domiciliario)</label>
+                <textarea id="addressDelivery" placeholder="Ej. Calle 14 #22-10, Cel: 3001234567" rows="2"></textarea>
+            </div>
+        </div>
+
+        <button class="button success" style="width: 100%; font-size: 1.1rem; padding: 15px;" onclick="checkout()">Enviar Pedido 🚀</button>
+    </div>
+  </main>
+
+  <div id="toast" class="toast">Notificación</div>
+
+  <script src="script.js"></script>
+  <script>
+    let isDelivery = true;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        renderCartLocal();
+        updateCartCount();
+
+        const token = localStorage.getItem("token");
+        const role = localStorage.getItem("role");
+
+        if(token && (role === "mesera" || role === "admin" || role === "caja")) {
+            isDelivery = false;
+            document.getElementById('meseraFields').style.display = 'block';
+        } else {
+            isDelivery = true;
+            document.getElementById('deliveryFields').style.display = 'block';
+        }
+    });
+
+    function renderCartLocal() {
+        const cart = JSON.parse(localStorage.getItem('cart')) || [];
+        const container = document.getElementById('cartItems');
+        let total = 0;
+
+        if (cart.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">Tu carrito está vacío.</p>';
+            document.getElementById('total').innerText = '0';
+            return;
+        }
+
+        let html = '<ul style="list-style:none;">';
+        cart.forEach((item, index) => {
+            total += item.price;
+            html += `
+                <li style="display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--panel-border);">
+                    <span>${item.name}</span>
+                    <span>$${item.price.toLocaleString()} <button onclick="removeItem(${index})" style="background:transparent; color:var(--danger); border:none; margin-left:10px; cursor:pointer;">❌</button></span>
+                </li>
+            `;
+        });
+        html += '</ul>';
+        container.innerHTML = html;
+        document.getElementById('total').innerText = total.toLocaleString();
+    }
+
+    function removeItem(index) {
+        let cart = JSON.parse(localStorage.getItem('cart')) || [];
+        cart.splice(index, 1);
+        localStorage.setItem('cart', JSON.stringify(cart));
+        renderCartLocal();
+        updateCartCount();
+    }
+
+    async function checkout() {
+        let cart = JSON.parse(localStorage.getItem('cart')) || [];
+        if (cart.length === 0) return showToast("El carrito está vacío", "error");
+
+        if (isDelivery) {
+            const name = document.getElementById('clientNameDelivery').value;
+            const address = document.getElementById('addressDelivery').value;
+
+            if (!name || !address) return showToast("Por favor ingresa tu nombre y dirección correcta", "error");
+
+            try {
+                const res = await fetch(`${API_URL}/order/delivery`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, address, items: cart })
+                });
+
+                if(!res.ok) throw new Error();
+                
+                localStorage.removeItem('cart');
+                renderCartLocal();
+                updateCartCount();
+                
+                showToast("¡Pedido a domicilio enviado con éxito! 🍔🏍️");
+                setTimeout(()=>window.location.href="index.html", 3000);
+
+            } catch(e) {
+                showToast("Hubo un problema de red", "error");
+            }
+        } else {
+            // Flujo Mesera Interna
+            const table = document.getElementById('tableNumber').value;
+            if (!table) return showToast("Selecciona una mesa", "error");
+            
+            const name = "Mesa " + table;
+            const orderData = { name, table, items: cart };
+
+            try {
+                const res = await fetch(`${API_URL}/order`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...getAuthHeaders()
+                    },
+                    body: JSON.stringify(orderData)
+                });
+
+                if(!res.ok) throw new Error();
+                
+                localStorage.removeItem('cart');
+                renderCartLocal();
+                updateCartCount();
+                
+                showToast("Pedido enviado a la cocina ✅");
+                setTimeout(()=>window.location.href="mesera.html", 2000);
+
+            } catch(e) {
+                showToast("Hubo un problema", "error");
+            }
+        }
+    }
+  </script>
+</body>
+
+</html>

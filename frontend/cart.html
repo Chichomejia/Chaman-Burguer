@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carrito - Chamanburger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header>
+  <h1>Carrito</h1>
+  <a href="menu.html">← Volver</a>
+</header>
+
+<section id="cart-items">
+  <!-- Aquí se mostrarán los productos del carrito -->
+</section>
+
+<section>
+  <p>Total: $<span id="total">0</span></p>
+  <button onclick="checkout()">Realizar pedido</button>
+</section>
+
+<script src="script.js"></script>
+<script>
+// Función para mostrar los productos del carrito
+function showCart() {
+    const cartItemsSection = document.getElementById("cart-items");
+    const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    
+    // Limpiar la sección antes de mostrar
+    cartItemsSection.innerHTML = '';
+    
+    // Si el carrito está vacío
+    if (cart.length === 0) {
+        cartItemsSection.innerHTML = '<p>Tu carrito está vacío.</p>';
+    } else {
+        let total = 0;
+        
+        cart.forEach(item => {
+            const productDiv = document.createElement('div');
+            productDiv.classList.add('cart-item');
+            productDiv.innerHTML = `
+                <h3>${item.name}</h3>
+                <p>$${item.price}</p>
+            `;
+            cartItemsSection.appendChild(productDiv);
+            total += item.price;
+        });
+
+        // Mostrar el total
+        document.getElementById("total").textContent = total;
+    }
+}
+
+// Llamar a la función para mostrar el carrito cuando se carga la página
+showCart();
+
+// Función para realizar el pedido (puedes implementarlo según tus necesidades)
+function checkout() {
+    alert("¡Pedido realizado con éxito!");
+    localStorage.removeItem("cart");
+    showCart();  // Actualizar la vista del carrito
+}
+</script>
+
+</body>
+</html>

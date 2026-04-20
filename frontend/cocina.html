@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cocina - Chaman Burger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      <h1>👨‍🍳 Panel de Cocina</h1>
+    </div>
+    <nav>
+      <ul id="nav-links">
+        <li><span class="badge" style="background:var(--warning); color:#fff">Status: Activo</span></li>
+        <li><button onclick="logout()" class="button danger">Cerrar Sesión</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="dashboard fade-in">
+    <div class="dashboard-header">
+        <h2>🔥 Nuevas Comandas (Pendientes)</h2>
+        <button class="button" onclick="loadKitchenOrders()">🔄 Refrescar</button>
+    </div>
+
+    <div class="orders-list" id="kitchenOrdersContainer">
+        <!-- Renderizado dinámico -->
+        <p style="color: var(--text-muted);">Buscando comandas...</p>
+    </div>
+  </main>
+
+  <div id="toast" class="toast">Notificación</div>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        checkAuth("cocina");
+        loadKitchenOrders();
+        setInterval(loadKitchenOrders, 10000); // Polling cada 10s
+    });
+
+    async function loadKitchenOrders() {
+        const ordersCont = document.getElementById('kitchenOrdersContainer');
+        if(!ordersCont) return;
+
+        try {
+            const response = await fetch(`${API_URL}/orders`, { headers: getAuthHeaders() });
+            const data = await response.json();
+            
+            if(!response.ok || !data.orders) throw new Error();
+
+            const pendientes = data.orders.filter(o => o.status === "pendiente");
+            
+            if(pendientes.length === 0) {
+                 ordersCont.innerHTML = '<p style="text-align:center; padding:20px; color:var(--success);">Cocina despejada ✅</p>';
+            } else {
+                 let ordHtml = '';
+                 pendientes.forEach(o => {
+                     let itemsList = o.items.map(i => `<li><strong>1x</strong> ${i.name}</li>`).join("");
+                     ordHtml += `
+                        <div class="order-item" style="border-left: 5px solid var(--danger);">
+                            <div style="width: 100%;">
+                                <div style="display:flex; justify-content:space-between;">
+                                    <h3>Mesa ${o.table} <small style="color:var(--text-muted); font-size:0.9rem;">(${o.name})</small></h3>
+                                    <button class="button success" style="padding:10px 20px;" onclick="cambiarEstadoPedidoKitchen(${o.id}, 'listo')">¡Comanda Lista! 🔔</button>
+                                </div>
+                                <ul style="list-style:none; margin-top:15px; padding:15px; background:rgba(0,0,0,0.3); border-radius:10px;">
+                                    ${itemsList}
+                                </ul>
+                                <p style="font-size:0.8rem; margin-top:10px; color:var(--text-muted)">Tomado por: ${o.createdBy}</p>
+                            </div>
+                        </div>
+                     `;
+                 });
+                 ordersCont.innerHTML = ordHtml;
+            }
+        } catch (e) { 
+            ordersCont.innerHTML = '<p style="color:var(--danger)">Error de sesión. Volver a iniciar sesión.</p>';
+        }
+    }
+
+    async function cambiarEstadoPedidoKitchen(id, nuevoEstado) {
+        try {
+            await fetch(`${API_URL}/order/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...getAuthHeaders()
+                },
+                body: JSON.stringify({ status: nuevoEstado })
+            });
+            showToast("Marcado como LISTO");
+            loadKitchenOrders();
+        } catch(error) {
+            showToast("Error", "error");
+        }
+    }
+  </script>
+</body>
+
+</html>

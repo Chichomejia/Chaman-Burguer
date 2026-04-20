@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menú - Chaman Burger</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+      /* Filter Bar for Categories */
+      .category-filters {
+          display: flex;
+          gap: 15px;
+          justify-content: center;
+          margin-top: 30px;
+          margin-bottom: 20px;
+          flex-wrap: wrap;
+      }
+      .filter-btn {
+          background: rgba(255,255,255,0.05);
+          border: 1px solid var(--panel-border);
+          color: var(--text-muted);
+          padding: 8px 20px;
+          border-radius: 30px;
+          cursor: pointer;
+          font-weight: 600;
+          transition: 0.3s;
+      }
+      .filter-btn.active, .filter-btn:hover {
+          background: var(--primary);
+          color: #fff;
+          border-color: var(--primary);
+          box-shadow: 0 4px 15px rgba(255, 85, 0, 0.3);
+      }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      <h1>🍔 Menú Publico</h1>
+    </div>
+    <nav>
+      <ul id="nav-links">
+        <li><a href="index.html">Inicio</a></li>
+        <li><a href="order.html" class="button">Ver Pedido (<span id="cart-count">0</span>)</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section id="menu">
+      <div class="fade-in">
+        <h2 style="margin-bottom: 10px;">Nuestro Menú Interactivo</h2>
+        <p style="color:var(--text-muted);">Selecciona tus antojos y arma tu pedido perfecto.</p>
+        
+        <div class="category-filters" id="categoryFilters">
+            <button class="filter-btn active" onclick="filterMenu('Todos')">Todos</button>
+            <!-- Renderizado dinámico -->
+        </div>
+      </div>
+
+      <div class="menu-items fade-in" id="menu-container">
+        <!-- Renderizado dinámico -->
+        <p style="color: var(--text-muted); width: 100%;">Cargando delicias...</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast">Notificación</div>
+
+  <!-- Modal Extra Observations -->
+  <div class="modal-overlay" id="modalObservation">
+      <div class="modal-content">
+          <div class="modal-header">
+              <h2>Ajustes Extras</h2>
+              <button class="close-btn" onclick="closeModal('modalObservation')">&times;</button>
+          </div>
+          <div style="text-align:left;">
+              <p style="color:var(--text-muted); margin-bottom:15px;">¿Tienes alguna preferencia para <strong id="obsProdName" style="color:#fff;"></strong>?</p>
+              
+              <textarea id="obsText" rows="3" placeholder="Ejemplo: Sin cebolla, extra salsa, bien cocida... (Opcional)"></textarea>
+              
+              <div style="display:flex; gap:10px; margin-top:20px;">
+                  <button class="button danger" style="width:40%" onclick="closeModal('modalObservation')">Cancelar</button>
+                  <button class="button success" style="width:60%" onclick="confirmAddToCart()">Añadir al Carrito</button>
+              </div>
+          </div>
+      </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    let allPublicProducts = [];
+    let currentCategoryFilter = 'Todos';
+    let tempCartItem = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        loadPublicCategories();
+        loadProductsFromDBMenu();
+    });
+
+    async function loadPublicCategories() {
+        const container = document.getElementById('categoryFilters');
+        try {
+            const res = await fetch(`${API_URL}/categories`);
+            const data = await res.json();
+            if(!res.ok) return;
+            
+            data.categories.forEach(c => {
+                container.innerHTML += `<button class="filter-btn" onclick="filterMenu('${c.name}', this)">${c.name}</button>`;
+            });
+        } catch(e) {}
+    }
+
+    function filterMenu(cat, btnElement) {
+        currentCategoryFilter = cat;
+        // Update active class
+        const btns = document.querySelectorAll('.filter-btn');
+        btns.forEach(b => b.classList.remove('active'));
+        if(btnElement) btnElement.classList.add('active');
+        else btns[0].classList.add('active'); // Botón 'Todos'
+        
+        renderMenu();
+    }
+
+    async function loadProductsFromDBMenu() {
+        try {
+            const response = await fetch(`${API_URL}/products`);
+            const data = await response.json();
+            allPublicProducts = data.products;
+            renderMenu();
+        } catch(e) {
+            document.getElementById('menu-container').innerHTML = '<p>Error al cargar el menú.</p>';
+        }
+    }
+
+    function renderMenu() {
+        const container = document.getElementById('menu-container');
+        if(!allPublicProducts) return;
+
+        container.innerHTML = '';
+        let filtered = allPublicProducts;
+        if(currentCategoryFilter !== 'Todos') {
+            filtered = allPublicProducts.filter(p => p.category === currentCategoryFilter);
+        }
+
+        if(filtered.length === 0) {
+            container.innerHTML = `<p style="color:var(--text-muted); width:100%;">No hay productos en esta categoría.</p>`;
+            return;
+        }
+
+        filtered.forEach(p => {
+            const imgPath = p.imageUrl ? `${API_URL}/${p.imageUrl}` : 'img/papas.jpg';
+            container.innerHTML += `
+                <div class="menu-item fade-in">
+                    <img src="${imgPath}" alt="${p.name}">
+                    <span class="badge" style="background:var(--panel-border); align-self:flex-start; margin-bottom:10px;">${p.category || 'General'}</span>
+                    <h3>${p.name}</h3>
+                    <p class="desc">${p.description}</p>
+                    <div class="price-row">
+                        <span class="price">$${p.price.toLocaleString()}</span>
+                        <button class="button" onclick="openObservationModal('${p.id}', '${p.name.replace(/'/g,"\\'")}', ${p.price})">🛒 Agregar</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function openObservationModal(id, name, price) {
+        tempCartItem = { id, name, price };
+        document.getElementById('obsProdName').innerText = name;
+        document.getElementById('obsText').value = '';
+        document.getElementById('modalObservation').classList.add('active');
+    }
+
+    function confirmAddToCart() {
+        if(!tempCartItem) return;
+        const notes = document.getElementById('obsText').value.trim();
+        
+        // Formatear el nombre con la nota para que quede registrado en todo el ciclo del sistema (Cocina, Caja, Ticket)
+        let finalName = tempCartItem.name;
+        if(notes.length > 0) {
+            finalName += ` (Nota: ${notes})`;
+        }
+
+        // Usamos la función global existente de addToCart que vive en script.js
+        addToCart(tempCartItem.id, finalName, tempCartItem.price, null);
+        
+        closeModal('modalObservation');
+        tempCartItem = null;
+    }
+
+    function closeModal(id) { 
+        document.getElementById(id).classList.remove('active'); 
+    }
+  </script>
+</body>
+
+</html>

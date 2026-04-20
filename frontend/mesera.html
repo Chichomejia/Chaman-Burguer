@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Mesera - Chaman Burger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      <h1>👩‍🍳 Panel Operativo</h1>
+    </div>
+    <nav>
+      <ul id="nav-links">
+        <li><a href="menu.html" class="button">🍔 Nuevo Pedido (Menú)</a></li>
+        <li><span class="badge mesera" id="meseraName">Mesero</span></li>
+        <li><button onclick="logout()" class="button danger">Cerrar Sesión</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="dashboard fade-in">
+
+    <div class="dashboard-header">
+        <h2>📊 Estado de las Mesas</h2>
+    </div>
+    
+    <div class="tables-grid" id="tablesContainer">
+        <!-- Renderizado dinámico -->
+        <div class="table-card libre">Cargando...</div>
+    </div>
+
+    <div class="dashboard-header" style="margin-top: 40px;">
+        <h2>📋 Gestión de Pedidos Activos</h2>
+        <button class="button" onclick="loadActiveOrders()">🔄 Refrescar</button>
+    </div>
+
+    <div class="orders-list" id="activeOrdersContainer">
+        <!-- Renderizado dinámico -->
+        <p style="color: var(--text-muted);">Cargando pedidos de cocina...</p>
+    </div>
+
+  </main>
+
+  <div id="toast" class="toast">Notificación</div>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        checkAuth("mesera");
+        
+        // Show mesero name
+        const payload = parseJwt(localStorage.getItem('token'));
+        if(payload && payload.user) {
+            document.getElementById('meseraName').innerText = "Meser@: " + payload.user;
+        }
+
+        loadActiveOrders();
+        setInterval(loadActiveOrders, 10000); // Polling cada 10s
+    });
+  </script>
+</body>
+
+</html>

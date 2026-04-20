@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chaman Burger - Premium Quality</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      <h1>🍔 Chaman Burger</h1>
+    </div>
+    <nav>
+      <ul id="nav-links">
+        <li><a href="index.html">Inicio</a></li>
+        <li><a href="menu.html">Menú</a></li>
+        <li><a href="login.html" id="loginBtn" class="button">Log In</a></li>
+        <li><button id="logoutBtn" onclick="logout()" class="button danger" style="display: none;">Salir</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section id="hero">
+      <div class="fade-in">
+        <h2>El Sabor Que<br>Te Hechizará</h2>
+        <p>Las mejores hamburguesas artesanales de la ciudad, hechas con ingredientes 100% artesanales.</p>
+        <a href="menu.html" class="button" style="font-size: 1.2rem; padding: 15px 30px;">Ver el Menú</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        // Redirección directa al panel operativo si hay una sesión activa
+        const role = localStorage.getItem("role");
+        if (role) {
+            if (role === "mesera") window.location.href = "mesera.html";
+            if (role === "cocina") window.location.href = "cocina.html";
+            if (role === "caja") window.location.href = "caja.html";
+            // Admin sí puede permanecer aquí para ver el diseño público si lo desea
+        }
+    });
+  </script>
+  <footer>
+    <p>&copy; 2026 Chaman Burger. Todos los derechos reservados.</p>
+  </footer>
+</body>
+
+</html>
