@@ -1,7 +1,7 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const bodyParser = require('body-parser');
-const path = require('path');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const cors = require('cors');
@@ -42,16 +42,21 @@ const upload = multer({ storage: storage });
 // =========================
 // DATABASE MONGOOSE
 // =========================
-console.log("MONGO_URI:", process.env.MONGO_URI);
-mongoose.connect(process.env.MONGO_URI, {
-    // useNewUrlParser and useUnifiedTopology are deprecated in newer mongoose versions
-    // but safe to omit or leave. To ensure latest mongoose works:
-}).then(() => {
-    console.log('✅ Conectado a MongoDB.');
-    initDB();
-}).catch(err => {
-    console.error('❌ Error al conectar a MongoDB:', err.message);
-});
+const mongoURI = process.env.MONGO_URI;
+
+if (!mongoURI) {
+    console.error('❌ ERROR: MONGO_URI no está definida en el archivo .env');
+} else {
+    console.log("Attempting to connect to MongoDB...");
+    mongoose.connect(mongoURI)
+    .then(() => {
+        console.log('✅ Conectado a MongoDB Atlas exitosamente.');
+        initDB();
+    }).catch(err => {
+        console.error('❌ Error al conectar a MongoDB:', err.message);
+        console.log('👉 Asegúrate de que tu IP esté en la lista blanca (Whitelist) de MongoDB Atlas.');
+    });
+}
 
 // SCHEMAS
 const UserSchema = new mongoose.Schema({

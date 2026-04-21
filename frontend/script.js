@@ -1,4 +1,5 @@
-const API_URL = window.location.origin;
+// Si el origen no es el puerto 3000 (ej. XAMPP en puerto 80), forzamos localhost:3000
+const API_URL = window.location.port === '3000' ? window.location.origin : 'http://localhost:3000';
 
 /* =========================
    INICIO & UTILIDADES GLOBALES
