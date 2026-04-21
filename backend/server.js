@@ -42,6 +42,7 @@ const upload = multer({ storage: storage });
 // =========================
 // DATABASE MONGOOSE
 // =========================
+console.log("MONGO_URI:", process.env.MONGO_URI);
 mongoose.connect(process.env.MONGO_URI, {
     // useNewUrlParser and useUnifiedTopology are deprecated in newer mongoose versions
     // but safe to omit or leave. To ensure latest mongoose works:
