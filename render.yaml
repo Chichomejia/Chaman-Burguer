@@ -2,15 +2,7 @@ services:
   - type: web
     name: chamanburger
     env: node
+    plan: free
     rootDir: backend
     buildCommand: npm install
     startCommand: npm start
-    disk:
-      name: chamanburger-data
-      mountPath: /data
-      sizeGB: 1
-    envVars:
-      - key: UPLOADS_DIR
-        value: /data/uploads
-      - key: DB_PATH
-        value: /data/restaurant.db

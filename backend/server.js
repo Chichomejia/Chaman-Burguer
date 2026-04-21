@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const bodyParser = require('body-parser');
 const path = require('path');
@@ -5,129 +6,126 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const cors = require('cors');
 const multer = require('multer');
-const sqlite3 = require('sqlite3').verbose();
-const fs = require('fs');
+const mongoose = require('mongoose');
+const { CloudinaryStorage } = require('multer-storage-cloudinary');
+const cloudinary = require('cloudinary').v2;
 
 const app = express();
 const port = process.env.PORT || 3000;
-
-// =========================
-// CONFIG
-// =========================
-const SECRET = "SECRETO";
-
-// Ensure uploads folder exists
-const uploadsDir = process.env.UPLOADS_DIR || path.join(__dirname, '../frontend/uploads');
-if (!fs.existsSync(uploadsDir)){
-    fs.mkdirSync(uploadsDir, { recursive: true });
-}
-
-// Multer Storage Configuration
-const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, uploadsDir);
-    },
-    filename: function (req, file, cb) {
-        cb(null, Date.now() + path.extname(file.originalname));
-    }
-});
-const upload = multer({ storage: storage });
+const SECRET = process.env.SECRET || "SECRETO";
 
 // =========================
 // MIDDLEWARE
 // =========================
 app.use(cors());
 app.use(bodyParser.json());
-app.use(express.static(path.join(__dirname, '../frontend'))); // Sirve frontend
-app.use('/uploads', express.static(uploadsDir)); // Sirve fotos explícitamente
+app.use(express.static(path.join(__dirname, '../frontend')));
 
 // =========================
-// DATABASE SQLITE
+// CLOUDINARY CONFIG
 // =========================
-const dbPath = process.env.DB_PATH || path.join(__dirname, 'restaurant.db');
-const db = new sqlite3.Database(dbPath, (err) => {
-    if (err) {
-        console.error('❌ Error al conectar con SQLite:', err.message);
-    } else {
-        console.log('✅ Conectado a la base de datos SQLite.');
-        initDB();
-    }
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
-function initDB() {
-    db.serialize(async () => {
-        db.run(`CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user TEXT UNIQUE,
-            pass TEXT,
-            role TEXT
-        )`);
+const storage = new CloudinaryStorage({
+  cloudinary: cloudinary,
+  params: {
+    folder: 'chamanburger',
+    allowed_formats: ['jpg', 'png', 'jpeg', 'webp']
+  }
+});
+const upload = multer({ storage: storage });
 
-        db.run(`CREATE TABLE IF NOT EXISTS products (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT,
-            description TEXT,
-            price REAL,
-            imageUrl TEXT
-        )`);
+// =========================
+// DATABASE MONGOOSE
+// =========================
+mongoose.connect(process.env.MONGO_URI, {
+    // useNewUrlParser and useUnifiedTopology are deprecated in newer mongoose versions
+    // but safe to omit or leave. To ensure latest mongoose works:
+}).then(() => {
+    console.log('✅ Conectado a MongoDB.');
+    initDB();
+}).catch(err => {
+    console.error('❌ Error al conectar a MongoDB:', err.message);
+});
 
-        db.run(`CREATE TABLE IF NOT EXISTS orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT,
-            table_num TEXT,
-            items TEXT,
-            total REAL,
-            status TEXT,
-            date TEXT,
-            createdBy TEXT
-        )`);
+// SCHEMAS
+const UserSchema = new mongoose.Schema({
+    user: { type: String, unique: true, required: true },
+    pass: { type: String, required: true },
+    role: { type: String, required: true }
+});
+UserSchema.set('toJSON', { virtuals: true, transform: (doc, ret) => { delete ret._id; delete ret.__v; } });
 
-        db.run(`CREATE TABLE IF NOT EXISTS categories (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT UNIQUE
-        )`);
+const ProductSchema = new mongoose.Schema({
+    name: { type: String, required: true },
+    description: { type: String },
+    price: { type: Number, required: true },
+    imageUrl: { type: String },
+    category: { type: String, default: 'General' }
+});
+ProductSchema.set('toJSON', { virtuals: true, transform: (doc, ret) => { delete ret._id; delete ret.__v; } });
 
-        // Intento de migración para añadir categoría a productos existentes (ignora si ya existe)
-        db.run(`ALTER TABLE products ADD COLUMN category TEXT DEFAULT 'General'`, (err) => {});
-        
-        // Seed default category
-        db.get("SELECT COUNT(*) as count FROM categories", (err, row) => {
-             if (row && row.count === 0) {
-                 db.run("INSERT INTO categories (name) VALUES ('General')");
-                 console.log("✅ Categoría 'General' creada.");
-             }
-        });
+const OrderSchema = new mongoose.Schema({
+    name: { type: String, required: true },
+    table_num: { type: String, required: true },
+    items: { type: Array, required: true },
+    total: { type: Number, required: true },
+    status: { type: String, default: 'pendiente' },
+    date: { type: String },
+    createdBy: { type: String }
+});
+OrderSchema.set('toJSON', { virtuals: true, transform: (doc, ret) => { delete ret._id; delete ret.__v; } });
 
-        // Check and Seed Users
-        db.get("SELECT COUNT(*) as count FROM users", async (err, row) => {
-            if (row && row.count === 0) {
-                const adminPass = await bcrypt.hash("admin123", 10);
-                const meseraPass = await bcrypt.hash("1234", 10);
-                const cajaPass = await bcrypt.hash("1234", 10);
-                const cocinaPass = await bcrypt.hash("1234", 10);
-                
-                const stmt = db.prepare("INSERT INTO users (user, pass, role) VALUES (?, ?, ?)");
-                stmt.run("admin", adminPass, "admin");
-                stmt.run("mesera", meseraPass, "mesera");
-                stmt.run("caja", cajaPass, "caja");
-                stmt.run("cocina", cocinaPass, "cocina");
-                stmt.finalize();
-                console.log("✅ Usuarios iniciales creados.");
-            }
-        });
-        
-        // Seed some products if empty just in case to show the user
-        db.get("SELECT COUNT(*) as count FROM products", (err, row) => {
-             if (row && row.count === 0) {
-                 const stmt = db.prepare("INSERT INTO products (name, description, price, imageUrl) VALUES (?, ?, ?, ?)");
-                 stmt.run("Puerto Calditas", "Deliciosa hamburguesa de la casa con carne premium.", 32900, "img/puertocalditas.jpg");
-                 stmt.run("Chaman Clásica", "Hamburguesa clásica con queso y tocino.", 25900, "img/hamburguesa2.jpg");
-                 stmt.run("Papas Fritas", "Porción de papas fritas crujientes.", 8900, "img/papas.jpg");
-                 stmt.finalize();
-                 console.log("✅ Productos iniciales creados.");
-             }
-        });
-    });
+const CategorySchema = new mongoose.Schema({
+    name: { type: String, unique: true, required: true }
+});
+CategorySchema.set('toJSON', { virtuals: true, transform: (doc, ret) => { delete ret._id; delete ret.__v; } });
+
+const Order = mongoose.model('Order', OrderSchema);
+const Product = mongoose.model('Product', ProductSchema);
+const Category = mongoose.model('Category', CategorySchema);
+const User = mongoose.model('User', UserSchema);
+
+async function initDB() {
+    try {
+        const catCount = await Category.countDocuments();
+        if (catCount === 0) {
+            await Category.create({ name: 'General' });
+            console.log("✅ Categoría 'General' creada.");
+        }
+
+        const userCount = await User.countDocuments();
+        if (userCount === 0) {
+            const adminPass = await bcrypt.hash("admin123", 10);
+            const meseraPass = await bcrypt.hash("1234", 10);
+            const cajaPass = await bcrypt.hash("1234", 10);
+            const cocinaPass = await bcrypt.hash("1234", 10);
+            
+            await User.insertMany([
+                { user: "admin", pass: adminPass, role: "admin" },
+                { user: "mesera", pass: meseraPass, role: "mesera" },
+                { user: "caja", pass: cajaPass, role: "caja" },
+                { user: "cocina", pass: cocinaPass, role: "cocina" }
+            ]);
+            console.log("✅ Usuarios iniciales creados.");
+        }
+
+        const prodCount = await Product.countDocuments();
+        if (prodCount === 0) {
+            await Product.insertMany([
+                { name: "Puerto Calditas", description: "Deliciosa hamburguesa de la casa con carne premium.", price: 32900, imageUrl: "img/puertocalditas.jpg", category: "General" },
+                { name: "Chaman Clásica", description: "Hamburguesa clásica con queso y tocino.", price: 25900, imageUrl: "img/hamburguesa2.jpg", category: "General" },
+                { name: "Papas Fritas", description: "Porción de papas fritas crujientes.", price: 8900, imageUrl: "img/papas.jpg", category: "General" }
+            ]);
+            console.log("✅ Productos iniciales creados.");
+        }
+    } catch (err) {
+        console.error("Error al inicializar la base de datos:", err);
+    }
 }
 
 // =========================
@@ -140,11 +138,10 @@ app.get('/', (req, res) => {
 // =========================
 // LOGIN
 // =========================
-app.post('/login', (req, res) => {
-    const { user, pass } = req.body;
-
-    db.get("SELECT * FROM users WHERE user = ?", [user], async (err, found) => {
-        if (err) return res.status(500).json({ message: "Error interno" });
+app.post('/login', async (req, res) => {
+    try {
+        const { user, pass } = req.body;
+        const found = await User.findOne({ user });
         if (!found) return res.status(401).json({ message: "Credenciales incorrectas" });
 
         const isValid = await bcrypt.compare(pass, found.pass);
@@ -157,7 +154,9 @@ app.post('/login', (req, res) => {
         );
 
         res.json({ token, role: found.role });
-    });
+    } catch (err) {
+        res.status(500).json({ message: "Error interno" });
+    }
 });
 
 // =========================
@@ -182,248 +181,267 @@ function isAdmin(req, res, next) {
 // =========================
 // API USUARIOS (ADMIN)
 // =========================
-app.get('/users', verifyToken, isAdmin, (req, res) => {
-    db.all("SELECT id, user, role FROM users", [], (err, rows) => {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ users: rows });
-    });
+app.get('/users', verifyToken, isAdmin, async (req, res) => {
+    try {
+        const users = await User.find({}, 'user role');
+        res.json({ users });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 app.post('/users', verifyToken, isAdmin, async (req, res) => {
-    const { user, pass, role } = req.body;
-    if (!user || !pass || !role) return res.status(400).json({ message: "Datos incompletos" });
+    try {
+        const { user, pass, role } = req.body;
+        if (!user || !pass || !role) return res.status(400).json({ message: "Datos incompletos" });
 
-    const hashedPassword = await bcrypt.hash(pass, 10);
-    db.run("INSERT INTO users (user, pass, role) VALUES (?, ?, ?)", [user, hashedPassword, role], function(err) {
-        if (err) {
-            if(err.message.includes("UNIQUE")) return res.status(400).json({ message: "Usuario ya existe" });
-            return res.status(500).json({ error: err.message });
-        }
-        res.json({ message: "Usuario creado correctamente", id: this.lastID });
-    });
-});
-
-app.delete('/users/:id', verifyToken, isAdmin, (req, res) => {
-    const { id } = req.params;
-    db.run("DELETE FROM users WHERE id = ?", id, function(err) {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ message: "Usuario eliminado" });
-    });
-});
-
-// =========================
-// CAMBIAR CONTRASEÑA
-// =========================
-app.put('/change-password', verifyToken, async (req, res) => {
-    const { user, newPass } = req.body;
-    if (req.user.user !== user && req.user.role !== "admin") {
-        return res.status(403).json({ message: "No autorizado" });
+        const hashedPassword = await bcrypt.hash(pass, 10);
+        const newUser = await User.create({ user, pass: hashedPassword, role });
+        res.json({ message: "Usuario creado correctamente", id: newUser.id });
+    } catch (err) {
+        if(err.code === 11000) return res.status(400).json({ message: "Usuario ya existe" });
+        res.status(500).json({ error: err.message });
     }
+});
 
-    const hashedPassword = await bcrypt.hash(newPass, 10);
-    db.run("UPDATE users SET pass = ? WHERE user = ?", [hashedPassword, user], function(err) {
-        if (err) return res.status(500).json({ error: err.message });
-        if (this.changes === 0) return res.status(404).json({ message: "Usuario no encontrado" });
+app.delete('/users/:id', verifyToken, isAdmin, async (req, res) => {
+    try {
+        await User.findByIdAndDelete(req.params.id);
+        res.json({ message: "Usuario eliminado" });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/change-password', verifyToken, async (req, res) => {
+    try {
+        const { user, newPass } = req.body;
+        if (req.user.user !== user && req.user.role !== "admin") {
+            return res.status(403).json({ message: "No autorizado" });
+        }
+
+        const hashedPassword = await bcrypt.hash(newPass, 10);
+        const updated = await User.findOneAndUpdate({ user }, { pass: hashedPassword });
+        if (!updated) return res.status(404).json({ message: "Usuario no encontrado" });
         res.json({ message: "Contraseña actualizada" });
-    });
+    } catch (err) {
+         res.status(500).json({ error: err.message });
+    }
 });
 
 // =========================
 // API CATEGORÍAS
 // =========================
-app.get('/categories', (req, res) => {
-    db.all("SELECT * FROM categories", [], (err, rows) => {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ categories: rows });
-    });
+app.get('/categories', async (req, res) => {
+    try {
+        const categories = await Category.find();
+        res.json({ categories });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
-app.post('/categories', verifyToken, isAdmin, (req, res) => {
-    const { name } = req.body;
-    if (!name) return res.status(400).json({ message: "Nombre de categoría requerido" });
-    db.run("INSERT INTO categories (name) VALUES (?)", [name], function(err) {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ message: "Categoría creada", id: this.lastID, name });
-    });
+app.post('/categories', verifyToken, isAdmin, async (req, res) => {
+    try {
+        const { name } = req.body;
+        if (!name) return res.status(400).json({ message: "Nombre de categoría requerido" });
+        const newCat = await Category.create({ name });
+        res.json({ message: "Categoría creada", id: newCat.id, name });
+    } catch (err) {
+         if(err.code === 11000) return res.status(400).json({ message: "La categoría ya existe" });
+         res.status(500).json({ error: err.message });
+    }
 });
 
-app.put('/categories/:id', verifyToken, isAdmin, (req, res) => {
-    const { id } = req.params;
-    const { name } = req.body;
-    if (!name) return res.status(400).json({ message: "Nombre requerido" });
+app.put('/categories/:id', verifyToken, isAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name } = req.body;
+        if (!name) return res.status(400).json({ message: "Nombre requerido" });
 
-    db.get("SELECT name FROM categories WHERE id = ?", [id], (err, row) => {
-        if (err || !row) return res.status(404).json({ message: "No encontrada" });
-        const oldName = row.name;
+        const oldCat = await Category.findById(id);
+        if(!oldCat) return res.status(404).json({ message: "No encontrada" });
+        const oldName = oldCat.name;
 
-        db.run("UPDATE categories SET name = ? WHERE id = ?", [name, id], function(err) {
-            if (err) return res.status(500).json({ error: err.message });
-            // Cascade update a los productos asociados para no dejar productos volando
-            db.run("UPDATE products SET category = ? WHERE category = ?", [name, oldName]);
-            res.json({ message: "Categoría actualizada" });
-        });
-    });
+        oldCat.name = name;
+        await oldCat.save();
+        
+        await Product.updateMany({ category: oldName }, { category: name });
+        res.json({ message: "Categoría actualizada" });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
-app.delete('/categories/:id', verifyToken, isAdmin, (req, res) => {
-    const { id } = req.params;
-    db.run("DELETE FROM categories WHERE id = ?", id, function(err) {
-        if (err) return res.status(500).json({ error: err.message });
+app.delete('/categories/:id', verifyToken, isAdmin, async (req, res) => {
+    try {
+        await Category.findByIdAndDelete(req.params.id);
         res.json({ message: "Categoría eliminada" });
-    });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // =========================
 // API PRODUCTOS
 // =========================
-app.get('/products', (req, res) => {
-    db.all("SELECT * FROM products", [], (err, rows) => {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ products: rows });
-    });
-});
-
-app.post('/products', verifyToken, isAdmin, upload.single('image'), (req, res) => {
-    const { name, description, price, category } = req.body;
-    const cat = category || 'General';
-    const imageUrl = req.file ? 'uploads/' + req.file.filename : null;
-
-    if (!name || !price) {
-        return res.status(400).json({ message: "Nombre y precio son obligatorios" });
-    }
-
-    db.run("INSERT INTO products (name, description, price, imageUrl, category) VALUES (?, ?, ?, ?, ?)",
-        [name, description, parseFloat(price), imageUrl, cat], function(err) {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ message: "Producto creado", id: this.lastID, imageUrl });
-    });
-});
-
-app.put('/products/:id', verifyToken, isAdmin, upload.single('image'), (req, res) => {
-    const { id } = req.params;
-    const { name, description, price, category } = req.body;
-    const cat = category || 'General';
-    
-    if (!name || !price) {
-        return res.status(400).json({ message: "Nombre y precio son obligatorios" });
-    }
-
-    if (req.file) {
-        const imageUrl = 'uploads/' + req.file.filename;
-        db.run("UPDATE products SET name = ?, description = ?, price = ?, imageUrl = ?, category = ? WHERE id = ?",
-            [name, description, parseFloat(price), imageUrl, cat, id], function(err) {
-            if (err) return res.status(500).json({ error: err.message });
-            res.json({ message: "Producto actualizado", imageUrl });
-        });
-    } else {
-        db.run("UPDATE products SET name = ?, description = ?, price = ?, category = ? WHERE id = ?",
-            [name, description, parseFloat(price), cat, id], function(err) {
-            if (err) return res.status(500).json({ error: err.message });
-            res.json({ message: "Producto actualizado" });
-        });
+app.get('/products', async (req, res) => {
+    try {
+         const products = await Product.find();
+         res.json({ products });
+    } catch (err) {
+         res.status(500).json({ error: err.message });
     }
 });
 
-app.delete('/products/:id', verifyToken, isAdmin, (req, res) => {
-    const { id } = req.params;
-    db.run("DELETE FROM products WHERE id = ?", id, function(err) {
-        if (err) return res.status(500).json({ error: err.message });
+app.post('/products', verifyToken, isAdmin, upload.single('image'), async (req, res) => {
+    try {
+        const { name, description, price, category } = req.body;
+        const cat = category || 'General';
+        const imageUrl = req.file ? req.file.path : null;
+
+        if (!name || !price) {
+            return res.status(400).json({ message: "Nombre y precio son obligatorios" });
+        }
+
+        const newProd = await Product.create({ name, description, price: parseFloat(price), imageUrl, category: cat });
+        res.json({ message: "Producto creado", id: newProd.id, imageUrl });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/products/:id', verifyToken, isAdmin, upload.single('image'), async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, description, price, category } = req.body;
+        const cat = category || 'General';
+        
+        if (!name || !price) {
+            return res.status(400).json({ message: "Nombre y precio son obligatorios" });
+        }
+
+        const updateData = { name, description, price: parseFloat(price), category: cat };
+        if (req.file) {
+            updateData.imageUrl = req.file.path;
+        }
+
+        const prod = await Product.findByIdAndUpdate(id, updateData, { new: true });
+        if(!prod) return res.status(404).json({ message: "No encontrado" });
+        
+        res.json({ message: "Producto actualizado", imageUrl: prod.imageUrl });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete('/products/:id', verifyToken, isAdmin, async (req, res) => {
+    try {
+        await Product.findByIdAndDelete(req.params.id);
         res.json({ message: "Producto eliminado" });
-    });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // =========================
 // API PEDIDOS
 // =========================
-app.post('/order', verifyToken, (req, res) => {
-    const { name, table, items } = req.body;
-    if (!name || !table || !items || items.length === 0) {
-        return res.status(400).json({ message: "Datos incompletos" });
-    }
+app.post('/order', verifyToken, async (req, res) => {
+    try {
+        const { name, table, items } = req.body;
+        if (!name || !table || !items || items.length === 0) {
+            return res.status(400).json({ message: "Datos incompletos" });
+        }
 
-    const total = items.reduce((sum, item) => sum + item.price, 0);
-    const status = "pendiente";
-    const date = new Date().toISOString();
-    const itemsJson = JSON.stringify(items);
+        const total = items.reduce((sum, item) => sum + item.price, 0);
+        const status = "pendiente";
+        const date = new Date().toISOString();
 
-    db.run("INSERT INTO orders (name, table_num, items, total, status, date, createdBy) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [name, table, itemsJson, total, status, date, req.user.user], function(err) {
-        if (err) return res.status(500).json({ error: err.message });
+        const order = await Order.create({ name, table_num: table, items, total, status, date, createdBy: req.user.user });
+        
+        const orderRes = order.toJSON();
+        orderRes.table = orderRes.table_num;
+
         res.json({
             message: "Pedido creado",
-            order: { id: this.lastID, name, table, items, total, status, date, createdBy: req.user.user }
+            order: orderRes
         });
-    });
-});
-
-app.post('/order/delivery', (req, res) => {
-    const { name, address, items } = req.body;
-    if (!name || !address || !items || items.length === 0) {
-        return res.status(400).json({ message: "Datos incompletos" });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
-
-    const tableFormatted = `Domicilio: ${address}`;
-    const total = items.reduce((sum, item) => sum + item.price, 0);
-    const status = "pendiente";
-    const date = new Date().toISOString();
-    const itemsJson = JSON.stringify(items);
-
-    db.run("INSERT INTO orders (name, table_num, items, total, status, date, createdBy) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [name, tableFormatted, itemsJson, total, status, date, "Cliente Online"], function(err) {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ message: "Pedido a domicilio enviado", orderId: this.lastID });
-    });
 });
 
-app.get('/orders', verifyToken, (req, res) => {
-    db.all("SELECT * FROM orders ORDER BY id DESC", [], (err, rows) => {
-        if (err) return res.status(500).json({ error: err.message });
-        
-        // Parse items JSON back into object
-        const orders = rows.map(r => {
-            return {
-                ...r,
-                table: r.table_num, 
-                items: JSON.parse(r.items)
-            };
+app.post('/order/delivery', async (req, res) => {
+    try {
+        const { name, address, items } = req.body;
+        if (!name || !address || !items || items.length === 0) {
+            return res.status(400).json({ message: "Datos incompletos" });
+        }
+
+        const tableFormatted = `Domicilio: ${address}`;
+        const total = items.reduce((sum, item) => sum + item.price, 0);
+        const status = "pendiente";
+        const date = new Date().toISOString();
+
+        const order = await Order.create({ name, table_num: tableFormatted, items, total, status, date, createdBy: "Cliente Online" });
+        res.json({ message: "Pedido a domicilio enviado", orderId: order.id });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/orders', verifyToken, async (req, res) => {
+    try {
+        const orders = await Order.find().sort({ _id: -1 });
+        const ordersFormatted = orders.map(o => {
+            const obj = o.toJSON();
+            obj.table = obj.table_num;
+            return obj;
         });
-        
-        res.json({ orders });
-    });
+        res.json({ orders: ordersFormatted });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
-app.put('/order/:id', verifyToken, (req, res) => {
-    const { id } = req.params;
-    const { status } = req.body;
+app.put('/order/:id', verifyToken, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { status } = req.body;
 
-    db.run("UPDATE orders SET status = ? WHERE id = ?", [status, id], function(err) {
-        if (err) return res.status(500).json({ error: err.message });
-        if (this.changes === 0) return res.status(404).json({ message: "Pedido no encontrado" });
+        const updated = await Order.findByIdAndUpdate(id, { status });
+        if (!updated) return res.status(404).json({ message: "Pedido no encontrado" });
         res.json({ message: "Estado actualizado", status });
-    });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
-app.delete('/order/:id', verifyToken, isAdmin, (req, res) => {
-    const { id } = req.params;
-    db.run("DELETE FROM orders WHERE id = ?", id, function(err) {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ message: "Pedido eliminado" });
-    });
+app.delete('/order/:id', verifyToken, isAdmin, async (req, res) => {
+    try {
+         await Order.findByIdAndDelete(req.params.id);
+         res.json({ message: "Pedido eliminado" });
+    } catch (err) {
+         res.status(500).json({ error: err.message });
+    }
 });
 
 // =========================
 // ESTADÍSTICAS (ADMIN)
 // =========================
-app.get('/stats', verifyToken, isAdmin, (req, res) => {
-    db.all("SELECT * FROM orders", [], (err, rows) => {
-         if (err) return res.status(500).json({ error: err.message });
-         const totalOrders = rows.length;
-         const totalSales = rows.reduce((sum, o) => sum + o.total, 0);
-         const pendientes = rows.filter(o => o.status === "pendiente").length;
-         const listos = rows.filter(o => o.status === "listo").length;
+app.get('/stats', verifyToken, isAdmin, async (req, res) => {
+    try {
+         const orders = await Order.find();
+         const totalOrders = orders.length;
+         const totalSales = orders.reduce((sum, o) => sum + o.total, 0);
+         const pendientes = orders.filter(o => o.status === "pendiente").length;
+         const listos = orders.filter(o => o.status === "listo").length;
          
          res.json({ totalOrders, totalSales, pendientes, listos });
-    });
+    } catch (err) {
+         res.status(500).json({ error: err.message });
+    }
 });
 
 // =========================
