@@ -32,10 +32,11 @@
     </div>
 
     <!-- Pestañas de Navegación del Panel -->
-    <div style="margin-bottom: 20px; display: flex; gap: 10px;">
+    <div style="margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap;">
         <button class="button" onclick="showTab('productos')">📦 Productos</button>
         <button class="button" onclick="showTab('usuarios')">👥 Usuarios (Meseros)</button>
         <button class="button" onclick="showTab('pedidos')">🧾 Todos los Pedidos</button>
+        <button class="button" style="background: var(--warning);" onclick="showTab('eventos')">🔥 Eventos</button>
     </div>
 
     <!-- SECCIÓN PRODUCTOS -->
@@ -103,9 +104,31 @@
                         <th>Fecha</th>
                         <th>Acción</th>
                     </tr>
-                </thead>
                 <tbody id="allOrdersTableBody">
                     <tr><td colspan="6">Cargando...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- SECCIÓN EVENTOS -->
+    <div id="tab-eventos" class="tab-content" style="display: none;">
+        <div class="dashboard-header">
+            <h2>🔥 Gestión de Eventos</h2>
+            <button class="button success" onclick="openModal('modalEvent')">+ Nuevo Evento</button>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>IMG</th>
+                        <th>Título</th>
+                        <th>Badge</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="eventsTableBody">
+                    <tr><td colspan="4">Cargando...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -123,7 +146,7 @@
           </div>
           <form id="productForm" onsubmit="saveProduct(event)">
               <input type="hidden" id="prodId">
-              <input type="text" id="prodName" placeholder="Nombre de Hamburguesa" required>
+              <input type="text" id="prodName" placeholder="Nombre del Producto" required>
               <select id="prodCategory" required>
                   <option value="" disabled selected>Selecciona una categoría...</option>
               </select>
@@ -181,6 +204,26 @@
     </div>
   </div>
 
+  <!-- Modal Evento -->
+  <div class="modal-overlay" id="modalEvent">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modalEventTitle">Gestionar Evento</h2>
+            <button class="close-btn" onclick="closeModal('modalEvent')">&times;</button>
+        </div>
+        <form id="eventForm" onsubmit="saveEvent(event)">
+            <input type="hidden" id="eventId">
+            <input type="text" id="eventTitle" placeholder="Título del Evento (Ej: Burger Master)" required>
+            <textarea id="eventDesc" placeholder="Descripción breve del evento" required></textarea>
+            <input type="text" id="eventBadge" placeholder="Badge (Ej: ACTUALMENTE, PRÓXIMAMENTE)" required>
+            <input type="text" id="eventImage" placeholder="URL de la Imagen" required>
+            <input type="text" id="eventButtonText" placeholder="Texto del Botón (Ej: Ver más)" required>
+            <input type="text" id="eventLink" placeholder="Link (Ej: menu.html)" required>
+            <button type="submit" class="button success" style="width:100%">Guardar Evento</button>
+        </form>
+    </div>
+  </div>
+
   <div id="toast" class="toast">Notificación</div>
 
   <script src="script.js"></script>
@@ -192,6 +235,7 @@
         loadAllProductsAdmin();
         loadAllUsersAdmin();
         loadAllOrdersAdmin();
+        loadAllEventsAdmin();
     });
 
     function showTab(tabId) {

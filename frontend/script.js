@@ -222,8 +222,8 @@ async function loadAllProductsAdmin() {
                     </td>
                     <td>$${p.price.toLocaleString()}</td>
                     <td>
-                        <button class="button" style="padding: 5px 10px; font-size:0.8rem; background:var(--warning);" onclick="editProduct(${p.id})">Editar ✏️</button>
-                        <button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteProduct(${p.id})">Borrar</button>
+                        <button class="button" style="padding: 5px 10px; font-size:0.8rem; background:var(--warning);" onclick="editProduct('${p.id}')">Editar ✏️</button>
+                        <button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteProduct('${p.id}')">Borrar</button>
                     </td>
                 </tr>
             `;
@@ -308,7 +308,7 @@ async function loadAllUsersAdmin() {
                     <td>${u.user}</td>
                     <td><span class="badge ${bclass}">${u.role.toUpperCase()}</span></td>
                     <td>
-                        <button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteUser(${u.id})">Borrar</button>
+                        <button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteUser('${u.id}')">Borrar</button>
                     </td>
                 </tr>
             `;
@@ -367,7 +367,7 @@ async function loadAllOrdersAdmin() {
                     <td>$${o.total.toLocaleString()}</td>
                     <td style="${stColor}; font-weight:bold">${o.status.toUpperCase()}</td>
                     <td>${new Date(o.date).toLocaleDateString()}</td>
-                    <td><button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteOrderAdmin(${o.id})">Borrar</button></td>
+                    <td><button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteOrderAdmin('${o.id}')">Borrar</button></td>
                 </tr>
             `;
         });
@@ -423,8 +423,8 @@ async function loadActiveOrders() {
                             <p style="font-size:0.8rem; margin-top:5px;"><strong>Fase:</strong> ${o.status.toUpperCase()}</p>
                         </div>
                         <div style="display:flex; flex-direction:column; gap:5px;">
-                            ${o.status === "pendiente" ? `<button class="button" onclick="cambiarEstadoPedido(${o.id}, 'listo')">Marcar Listo ✅</button>` : ''}
-                            ${o.status === "listo" ? `<button class="button success" onclick="cambiarEstadoPedido(${o.id}, 'entregado')">Entregar a Mesa 🍽️</button>` : ''}
+                            ${o.status === "pendiente" ? `<button class="button" onclick="cambiarEstadoPedido('${o.id}', 'listo')">Marcar Listo ✅</button>` : ''}
+                            ${o.status === "listo" ? `<button class="button success" onclick="cambiarEstadoPedido('${o.id}', 'entregado')">Entregar a Mesa 🍽️</button>` : ''}
                         </div>
                     </div>
                  `;
@@ -472,8 +472,8 @@ async function loadAllCategoriesAdmin() {
                     <tr>
                         <td>${c.name}</td>
                         <td style="display:flex; gap:10px;">
-                            <button class="button warning" style="padding: 5px 10px; font-size:0.8rem;" onclick="editCategory(${c.id}, '${c.name}')">Editar ✏️</button>
-                            <button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteCategory(${c.id})">Borrar</button>
+                            <button class="button warning" style="padding: 5px 10px; font-size:0.8rem;" onclick="editCategory('${c.id}', '${c.name}')">Editar ✏️</button>
+                            <button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteCategory('${c.id}')">Borrar</button>
                         </td>
                     </tr>
                 `;
@@ -530,4 +530,102 @@ async function deleteCategory(id) {
         showToast("Categoría eliminada");
         loadAllCategoriesAdmin();
     } catch(e){}
+}
+
+/* =========================
+   LÓGICA EVENTOS
+   ========================= */
+async function loadEventsPublic() {
+    const container = document.getElementById('eventsContainer');
+    if(!container) return;
+    try {
+        const res = await fetch(`${API_URL}/events`);
+        const data = await res.json();
+        container.innerHTML = '';
+        data.events.forEach(ev => {
+            container.innerHTML += `
+                <div class="stat-card" style="text-align: left; padding: 0; overflow: hidden; border-color: var(--warning);">
+                    <img src="${ev.imageUrl}" style="width: 100%; height: 200px; object-fit: cover;" alt="${ev.title}">
+                    <div style="padding: 20px;">
+                        <span class="badge" style="background: var(--warning); color: #000; margin-bottom: 10px;">${ev.badge}</span>
+                        <h3>${ev.title}</h3>
+                        <p style="font-size: 0.9rem; margin-top: 10px;">${ev.description}</p>
+                        <a href="${ev.link}" class="button" style="margin-top: 15px; width: 100%; text-align: center;">${ev.buttonText}</a>
+                    </div>
+                </div>
+            `;
+        });
+    } catch(e) {}
+}
+
+async function loadAllEventsAdmin() {
+    const tbody = document.getElementById('eventsTableBody');
+    if(!tbody) return;
+    try {
+        const response = await fetch(`${API_URL}/events`);
+        const data = await response.json();
+        tbody.innerHTML = '';
+        data.events.forEach(ev => {
+            tbody.innerHTML += `
+                <tr>
+                    <td><img src="${ev.imageUrl}" width="40" height="40" style="border-radius:5px; object-fit:cover;"></td>
+                    <td><strong>${ev.title}</strong></td>
+                    <td>${ev.badge}</td>
+                    <td>
+                        <button class="button warning" style="padding: 5px 10px; font-size:0.8rem;" onclick="editEvent('${ev.id}')">Editar</button>
+                        <button class="button danger" style="padding: 5px 10px; font-size:0.8rem;" onclick="deleteEvent('${ev.id}')">Borrar</button>
+                    </td>
+                </tr>
+            `;
+        });
+        window.adminEventsCache = data.events;
+    } catch(e) {}
+}
+
+async function saveEvent(e) {
+    if(e) e.preventDefault();
+    const id = document.getElementById('eventId').value;
+    const eventData = {
+        title: document.getElementById('eventTitle').value,
+        description: document.getElementById('eventDesc').value,
+        badge: document.getElementById('eventBadge').value,
+        imageUrl: document.getElementById('eventImage').value,
+        buttonText: document.getElementById('eventButtonText').value,
+        link: document.getElementById('eventLink').value
+    };
+
+    const url = id ? `${API_URL}/events/${id}` : `${API_URL}/events`;
+    const method = id ? 'PUT' : 'POST';
+
+    try {
+        const res = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+            body: JSON.stringify(eventData)
+        });
+        if(res.ok) {
+            showToast("Evento guardado");
+            closeModal('modalEvent');
+            loadAllEventsAdmin();
+        }
+    } catch(e) {}
+}
+
+function editEvent(id) {
+    const ev = window.adminEventsCache.find(x => x.id === id);
+    if(!ev) return;
+    document.getElementById('eventId').value = ev.id;
+    document.getElementById('eventTitle').value = ev.title;
+    document.getElementById('eventDesc').value = ev.description;
+    document.getElementById('eventBadge').value = ev.badge;
+    document.getElementById('eventImage').value = ev.imageUrl;
+    document.getElementById('eventButtonText').value = ev.buttonText;
+    document.getElementById('eventLink').value = ev.link;
+    openModal('modalEvent');
+}
+
+async function deleteEvent(id) {
+    if(!confirm("¿Borrar evento?")) return;
+    await fetch(`${API_URL}/events/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
+    loadAllEventsAdmin();
 }

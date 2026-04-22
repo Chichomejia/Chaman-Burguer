@@ -91,10 +91,21 @@ const CategorySchema = new mongoose.Schema({
 });
 CategorySchema.set('toJSON', { virtuals: true, transform: (doc, ret) => { delete ret._id; delete ret.__v; } });
 
+const EventSchema = new mongoose.Schema({
+    title: { type: String, required: true },
+    description: { type: String },
+    badge: { type: String },
+    imageUrl: { type: String },
+    buttonText: { type: String, default: "Ver más" },
+    link: { type: String, default: "menu.html" }
+});
+EventSchema.set('toJSON', { virtuals: true, transform: (doc, ret) => { delete ret._id; delete ret.__v; } });
+
 const Order = mongoose.model('Order', OrderSchema);
 const Product = mongoose.model('Product', ProductSchema);
 const Category = mongoose.model('Category', CategorySchema);
 const User = mongoose.model('User', UserSchema);
+const Event = mongoose.model('Event', EventSchema);
 
 async function initDB() {
     try {
@@ -128,6 +139,29 @@ async function initDB() {
                 { name: "Papas Fritas", description: "Porción de papas fritas crujientes.", price: 8900, imageUrl: "img/papas.jpg", category: "General" }
             ]);
             console.log("✅ Productos iniciales creados.");
+        }
+
+        const eventCount = await Event.countDocuments();
+        if (eventCount === 0) {
+            await Event.insertMany([
+                { 
+                    title: "Burger Master 2026", 
+                    description: "¡Ya estamos participando! Ven y prueba nuestra propuesta especial para este año y vota por nosotros.", 
+                    badge: "¡ACTUALMENTE!", 
+                    imageUrl: "https://images.unsplash.com/photo-1550547660-d9450f859349?q=80&w=1000&auto=format&fit=crop",
+                    buttonText: "¡Quiero Probarla!",
+                    link: "menu.html"
+                },
+                { 
+                    title: "Noches de Jazz & Burgers", 
+                    description: "Todos los jueves tendremos música en vivo para acompañar tus hamburguesas favoritas.", 
+                    badge: "PRÓXIMAMENTE", 
+                    imageUrl: "https://images.unsplash.com/photo-1514525253344-f814d074e015?q=80&w=1000&auto=format&fit=crop",
+                    buttonText: "Entrada Libre",
+                    link: "menu.html"
+                }
+            ]);
+            console.log("✅ Eventos iniciales creados.");
         }
     } catch (err) {
         console.error("Error al inicializar la base de datos:", err);

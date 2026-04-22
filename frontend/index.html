@@ -43,23 +43,9 @@
         </div>
       </div>
 
-      <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
-        <div class="stat-card" style="text-align: left; padding: 0; overflow: hidden; border-color: var(--warning);">
-          <img src="https://images.unsplash.com/photo-1550547660-d9450f859349?q=80&w=1000&auto=format&fit=crop" style="width: 100%; height: 200px; object-fit: cover;" alt="Burger Master">
-          <div style="padding: 20px;">
-            <span class="badge" style="background: var(--warning); color: #000; margin-bottom: 10px;">¡ACTUALMENTE!</span>
-            <h3>Burger Master 2026</h3>
-            <p style="font-size: 0.9rem; margin-top: 10px;">¡Ya estamos participando! Ven y prueba nuestra propuesta especial para este año y vota por nosotros.</p>
-            <a href="menu.html" class="button" style="margin-top: 15px; width: 100%; text-align: center;">¡Quiero Probarla!</a>
-          </div>
-        </div>
-
-        <div class="stat-card" style="text-align: left; padding: 20px; display: flex; flex-direction: column; justify-content: center;">
-          <div class="badge" style="background: var(--panel-border); align-self: flex-start; margin-bottom: 10px;">PRÓXIMAMENTE</div>
-          <h3>Noches de Jazz & Burgers</h3>
-          <p style="font-size: 0.9rem; margin-top: 10px;">Todos los jueves tendremos música en vivo para acompañar tus hamburguesas favoritas.</p>
-          <p style="margin-top: 15px; font-weight: bold; color: var(--primary);">Entrada Libre</p>
-        </div>
+      <div class="stats-grid" id="eventsContainer" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+        <!-- Carga dinámica desde script.js -->
+        <p style="color: var(--text-muted); text-align: center; width: 100%;">Cargando eventos...</p>
       </div>
     </section>
   </main>
@@ -75,6 +61,7 @@
             if (role === "caja") window.location.href = "caja.html";
             // Admin sí puede permanecer aquí para ver el diseño público si lo desea
         }
+        if(typeof loadEventsPublic === 'function') loadEventsPublic();
     });
   </script>
   <footer>

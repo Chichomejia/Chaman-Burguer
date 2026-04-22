@@ -67,7 +67,7 @@
                             <div style="width: 100%;">
                                 <div style="display:flex; justify-content:space-between;">
                                     <h3>Mesa ${o.table} <small style="color:var(--text-muted); font-size:0.9rem;">(${o.name})</small></h3>
-                                    <button class="button success" style="padding:10px 20px;" onclick="cambiarEstadoPedidoKitchen(${o.id}, 'listo')">¡Comanda Lista! 🔔</button>
+                                    <button class="button success" style="padding:10px 20px;" onclick="cambiarEstadoPedidoKitchen('${o.id}', 'listo')">¡Comanda Lista! 🔔</button>
                                 </div>
                                 <ul style="list-style:none; margin-top:15px; padding:15px; background:rgba(0,0,0,0.3); border-radius:10px;">
                                     ${itemsList}
