@@ -142,7 +142,21 @@ button:disabled {
     padding: 8rem 2rem;
     position: relative;
     overflow: hidden;
-    background: linear-gradient(rgba(11, 15, 25, 0.8), rgba(11, 15, 25, 0.9)), url('img/1000x500339304-2026-02-25-18-05-24.webp') center/cover no-repeat;
+    background: linear-gradient(rgba(11, 15, 25, 0.7), rgba(11, 15, 25, 0.8));
+}
+
+#hero::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: url('img/1000x500339304-2026-02-25-18-05-24.webp') center/cover no-repeat;
+    z-index: -2;
+    animation: slideHero 20s infinite alternate ease-in-out;
+}
+
+@keyframes slideHero {
+    0% { transform: scale(1) translateX(0); }
+    100% { transform: scale(1.1) translateX(-20px); }
 }
 
 #hero::before {
@@ -407,6 +421,39 @@ tr:hover td {
     box-shadow: none;
     color: var(--primary);
     transform: none;
+}
+
+/* Ingredient Selector */
+.ingredient-selector {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.ingredient-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.ingredient-item:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.ingredient-item input {
+    width: auto;
+    margin-bottom: 0;
+}
+
+.ingredient-item label {
+    font-size: 0.9rem;
+    cursor: pointer;
 }
 
 /* Mesera - Tables View */

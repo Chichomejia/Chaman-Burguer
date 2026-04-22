@@ -70,17 +70,22 @@
 
   <div id="toast" class="toast">Notificación</div>
 
-  <!-- Modal Extra Observations -->
+  <!-- Modal Ingredient Selector -->
   <div class="modal-overlay" id="modalObservation">
       <div class="modal-content">
           <div class="modal-header">
-              <h2>Ajustes Extras</h2>
+              <h2>Personalizar Hamburguesa</h2>
               <button class="close-btn" onclick="closeModal('modalObservation')">&times;</button>
           </div>
           <div style="text-align:left;">
-              <p style="color:var(--text-muted); margin-bottom:15px;">¿Tienes alguna preferencia para <strong id="obsProdName" style="color:#fff;"></strong>?</p>
+              <p style="color:var(--text-muted); margin-bottom:15px;">Selecciona lo que incluye tu <strong id="obsProdName" style="color:#fff;"></strong>:</p>
               
-              <textarea id="obsText" rows="3" placeholder="Ejemplo: Sin cebolla, extra salsa, bien cocida... (Opcional)"></textarea>
+              <div class="ingredient-selector" id="ingredientList">
+                  <!-- Checkboxes generados dinámicamente -->
+              </div>
+
+              <label style="color:var(--text-muted); font-size:0.8rem; display:block; margin-top:20px;">Notas adicionales:</label>
+              <textarea id="obsText" rows="2" placeholder="Ej: Término medio, sin sal..."></textarea>
               
               <div style="display:flex; gap:10px; margin-top:20px;">
                   <button class="button danger" style="width:40%" onclick="closeModal('modalObservation')">Cancelar</button>
@@ -95,6 +100,11 @@
     let allPublicProducts = [];
     let currentCategoryFilter = 'Todos';
     let tempCartItem = null;
+
+    const DEFAULT_INGREDIENTS = [
+        "Pan Artesanal", "Carne 150g", "Queso Cheddar", "Lechuga", 
+        "Tomate", "Cebolla", "Pepinillos", "Salsa Secreta"
+    ];
 
     document.addEventListener("DOMContentLoaded", () => {
         loadPublicCategories();
@@ -161,31 +171,57 @@
                     <p class="desc">${p.description}</p>
                     <div class="price-row">
                         <span class="price">$${p.price.toLocaleString()}</span>
-                        <button class="button" onclick="openObservationModal('${p.id}', '${p.name.replace(/'/g,"\\'")}', ${p.price})">🛒 Agregar</button>
+                        <button class="button" onclick="openObservationModal('${p.id}', '${p.name.replace(/'/g,"\\'")}', ${p.price}, '${p.category}')">🛒 Agregar</button>
                     </div>
                 </div>
             `;
         });
     }
 
-    function openObservationModal(id, name, price) {
+    function openObservationModal(id, name, price, category) {
         tempCartItem = { id, name, price };
         document.getElementById('obsProdName').innerText = name;
         document.getElementById('obsText').value = '';
+        
+        const ingContainer = document.getElementById('ingredientList');
+        ingContainer.innerHTML = '';
+
+        // Solo mostrar selector si es hamburguesa o tiene categoría de comida
+        if (category.toLowerCase().includes('hamburguesa') || category === 'General') {
+            DEFAULT_INGREDIENTS.forEach(ing => {
+                ingContainer.innerHTML += `
+                    <div class="ingredient-item">
+                        <input type="checkbox" id="ing_${ing}" checked value="${ing}">
+                        <label for="ing_${ing}">${ing}</label>
+                    </div>
+                `;
+            });
+        } else {
+            ingContainer.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Este producto no tiene personalización de ingredientes.</p>';
+        }
+
         document.getElementById('modalObservation').classList.add('active');
     }
 
     function confirmAddToCart() {
         if(!tempCartItem) return;
-        const notes = document.getElementById('obsText').value.trim();
         
-        // Formatear el nombre con la nota para que quede registrado en todo el ciclo del sistema (Cocina, Caja, Ticket)
+        const notes = document.getElementById('obsText').value.trim();
+        const checkboxes = document.querySelectorAll('#ingredientList input[type="checkbox"]');
+        
+        let removed = [];
+        checkboxes.forEach(cb => {
+            if(!cb.checked) removed.push(cb.value);
+        });
+
         let finalName = tempCartItem.name;
+        if(removed.length > 0) {
+            finalName += ` (SIN: ${removed.join(', ')})`;
+        }
         if(notes.length > 0) {
-            finalName += ` (Nota: ${notes})`;
+            finalName += ` [Nota: ${notes}]`;
         }
 
-        // Usamos la función global existente de addToCart que vive en script.js
         addToCart(tempCartItem.id, finalName, tempCartItem.price, null);
         
         closeModal('modalObservation');
